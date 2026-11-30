@@ -45,6 +45,7 @@
 #include <openssl/conf.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
+#include <sys/stat.h>
 
 #define OV_IO_MAGIC_BYTES 0xf1f0
 
@@ -546,7 +547,7 @@ static bool check_connection_timeout(const void *key, void *val, void *data) {
     
     if (conn->created_usec == conn->last_update_usec){
 
-        if (container->now - conn->created_usec <
+        if (container->now - conn->created_usec >=
             conn->io->config.limits.timeout_usec){
 
             ov_list_push(container->list, (void*) key);
@@ -2930,6 +2931,40 @@ error:
 
 /*----------------------------------------------------------------------------*/
 
+static bool directory_location(const ov_http_message *msg, char *out,
+                               size_t capacity) {
+    if (!msg || !out || !msg->request.uri.start) return false;
+    const char *uri = (const char *)msg->request.uri.start;
+    size_t length = msg->request.uri.length;
+    if (!length || length + 2 > capacity || uri[0] != '/' ||
+        (length > 1 && uri[1] == '/') || memchr(uri, '\r', length) ||
+        memchr(uri, '\n', length) || memchr(uri, '\0', length)) return false;
+    const char *query = memchr(uri, '?', length);
+    size_t path_length = query ? (size_t)(query - uri) : length;
+    if (!path_length || uri[path_length - 1] == '/') return false;
+    memcpy(out, uri, path_length);
+    out[path_length] = '/';
+    memcpy(out + path_length + 1, uri + path_length, length - path_length);
+    out[length + 1] = '\0';
+    return true;
+}
+
+static bool redirect_directory(Connection *conn, const ov_http_message *msg) {
+    char location[PATH_MAX] = {0};
+    if (!directory_location(msg, location, sizeof(location))) return false;
+    ov_http_message *response = ov_http_create_status_string(
+        conn->io->config.http_message, msg->version, 301, OV_HTTP_MOVED_PERMANENTLY);
+    bool success = response &&
+        ov_http_message_add_header_string(response, "Location", location) &&
+        ov_http_message_set_content_length(response, 0) &&
+        ov_http_message_close_header(response) &&
+        ov_io_send(conn->io, conn->socket, (ov_memory_pointer){
+            .start = response->buffer->start,
+            .length = response->buffer->length});
+    ov_http_message_free(response);
+    return success;
+}
+
 static bool process_get(Connection *conn,
                         const ov_http_message *msg) {
 
@@ -2948,6 +2983,10 @@ static bool process_get(Connection *conn,
 
     size_t path_len = strlen(path);
 
+    if (!path_len || path_len + sizeof("index.html") > sizeof(path)) goto error;
+    struct stat status = {0};
+    if (path[path_len - 1] != '/' && stat(path, &status) == 0 && S_ISDIR(status.st_mode))
+        return redirect_directory(conn, msg);
     if (path[path_len - 1] == '/')
         strcat(path, "index.html");
 
@@ -3041,6 +3080,13 @@ static bool process_head(Connection *conn,
 
     if (!clean_path(conn, msg, PATH_MAX, path))
         goto error;
+
+    size_t path_len = strlen(path);
+    if (!path_len || path_len + sizeof("index.html") > sizeof(path)) goto error;
+    struct stat status = {0};
+    if (path[path_len - 1] != '/' && stat(path, &status) == 0 && S_ISDIR(status.st_mode))
+        return redirect_directory(conn, msg);
+    if (path[path_len - 1] == '/') strcat(path, "index.html");
 
     const ov_http_header *range =
         ov_http_header_get(msg->header, msg->config.header.capacity, "Range");

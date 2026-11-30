@@ -78,7 +78,7 @@ export async function sip_hangup(loop_id, call_id, websocket) {
     let lead_promise;
     for (let ws of ov_Websockets.list) {
         if (ws.authenticated) {
-            let promise = ws_sip_call(call_id, ws);
+            let promise = ws_sip_hangup(loop_id, call_id, ws);
             if (ws === ov_Websockets.prime_websocket)
                 lead_promise = promise;
         }

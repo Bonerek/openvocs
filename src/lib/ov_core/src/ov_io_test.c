@@ -730,7 +730,51 @@ int test_ov_io_open_connection() {
  *      ------------------------------------------------------------------------
  */
 
-OV_TEST_RUN("ov_io", domains_init,
+static int test_directory_location(void) {
+    ov_http_message msg = {0};
+    char location[128] = {0};
+    const char *uri = "/app/vocs?view=loops";
+    msg.request.uri = (ov_memory_pointer){.start = (uint8_t *)uri, .length = strlen(uri)};
+    testrun(directory_location(&msg, location, sizeof(location)));
+    testrun(0 == strcmp(location, "/app/vocs/?view=loops"));
+    testrun(!directory_location(&msg, location, 5));
+    const char *invalid[] = {"//other.example", "/app/vocs/", "/bad\r\nLocation: x", "relative"};
+    for (size_t i = 0; i < sizeof(invalid)/sizeof(*invalid); ++i) {
+        msg.request.uri = (ov_memory_pointer){.start = (uint8_t *)invalid[i], .length = strlen(invalid[i])};
+        testrun(!directory_location(&msg, location, sizeof(location)));
+    }
+    return testrun_log_success();
+}
+
+static int test_initial_input_timeout(void) {
+    ov_io io = {0};
+    io.config.limits.timeout_usec = 100;
+    Connection conn = {.io = &io, .type = OV_IO_CLIENT_CONNECTION,
+                       .created_usec = 1000, .last_update_usec = 1000};
+    struct container1 container = {.now = 1099,
+        .list = ov_list_create((ov_list_config){0})};
+    testrun(container.list);
+    void *key = (void *)(intptr_t)42;
+    testrun(check_connection_timeout(key, &conn, &container));
+    testrun(NULL == ov_list_pop(container.list));
+    container.now = 1100;
+    testrun(check_connection_timeout(key, &conn, &container));
+    testrun(key == ov_list_pop(container.list));
+    container.now = 1200;
+    testrun(check_connection_timeout(key, &conn, &container));
+    testrun(key == ov_list_pop(container.list));
+    conn.last_update_usec = 1001;
+    testrun(check_connection_timeout(key, &conn, &container));
+    testrun(NULL == ov_list_pop(container.list));
+    conn.last_update_usec = conn.created_usec;
+    conn.type = OV_IO_LISTENER;
+    testrun(check_connection_timeout(key, &conn, &container));
+    testrun(NULL == ov_list_pop(container.list));
+    testrun(NULL == ov_list_free(container.list));
+    return testrun_log_success();
+}
+
+OV_TEST_RUN("ov_io", domains_init, test_directory_location, test_initial_input_timeout,
 
             test_ov_io_create, test_ov_io_free,
 

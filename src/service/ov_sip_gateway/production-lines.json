@@ -1,0 +1,58 @@
+{
+  "backend_host": "127.0.0.1",
+  "backend_port": 10001,
+  "sip_host": "10.80.128.252",
+  "sip_port": 5060,
+  "ptime_ms": 20,
+  "rtp_port": 52000,
+  "media_host": "127.0.0.1",
+  "media_source_host": "127.0.0.1",
+  "media_port": 51000,
+  "multicast_interface": "10.33.64.40",
+  "lines": [
+    {
+      "id": "incoming_auto",
+      "loop_id": "f40639dc-2b46-4d69-8f88-93d85feed005",
+      "name": "SIP IN AUTO",
+      "mode": "incoming_auto",
+      "enabled": true,
+      "extension": "801103",
+      "media_port": 51004,
+      "rtp_port": 52128
+    },
+    {
+      "id": "incoming_manual",
+      "loop_id": "18c7c020-25b3-4b38-98d7-cc20a93a1264",
+      "name": "SIP IN MANUAL",
+      "mode": "incoming_manual",
+      "enabled": true,
+      "extension": "801104",
+      "answer_timeout_seconds": 60,
+      "media_port": 51006,
+      "rtp_port": 52192
+    },
+    {
+      "id": "outgoing_auto",
+      "loop_id": "71f2252b-1dfb-43cc-a6d8-9c1b6d15b2d2",
+      "name": "SIP OUT AUTO",
+      "mode": "outgoing_auto",
+      "enabled": true,
+      "target_uri": "sip:801101@10.80.128.82:5060",
+      "dial_timeout_seconds": 30,
+      "retry_delay_seconds": 5,
+      "media_port": 51008,
+      "rtp_port": 52256
+    },
+    {
+      "id": "outgoing_manual",
+      "loop_id": "4c37ffa9-871d-46f9-9a5b-32f10536caea",
+      "name": "SIP OUT MANUAL",
+      "mode": "outgoing_manual",
+      "enabled": true,
+      "target_uri": "sip:801101@10.80.128.82:5060",
+      "dial_timeout_seconds": 30,
+      "media_port": 51010,
+      "rtp_port": 52320
+    }
+  ]
+}

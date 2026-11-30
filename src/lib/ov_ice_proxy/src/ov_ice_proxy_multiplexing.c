@@ -32,6 +32,9 @@
 #include <netinet/in.h>
 #include <netinet/ip.h>
 #include <sys/socket.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <arpa/inet.h>
 
 #include <ov_base/ov_utils.h>
 
@@ -116,6 +119,8 @@ typedef struct ov_ice_proxy {
     ov_socket_data local;
     ov_ice_candidate candidate;
     ov_ice_candidate nat_ip;
+    ov_ice_candidate *additional_candidates;
+    size_t additional_candidate_count;
 
     int socket;
 
@@ -153,6 +158,20 @@ static ov_ice_proxy *as_ice_proxy(const void *data) {
         return (ov_ice_proxy *)data;
 
     return NULL;
+}
+
+/*----------------------------------------------------------------------------*/
+
+static bool is_local_candidate_address(const ov_ice_proxy *self,
+                                       const char *host) {
+    if (!self || !host)
+        return false;
+    if (!strcmp(self->candidate.addr, host))
+        return true;
+    for (size_t i = 0; i < self->additional_candidate_count; ++i)
+        if (!strcmp(self->additional_candidates[i].addr, host))
+            return true;
+    return false;
 }
 
 /*----------------------------------------------------------------------------*/
@@ -2779,9 +2798,8 @@ static bool io_stun_success(ov_ice_proxy *self, uint8_t *buffer, size_t size,
          strncmp(pair->remote.socket.host, remote->host, OV_HOST_NAME_MAX)))
         goto ignore;
 
-    if ((xor_mapped.port != self->public.config.external.port) ||
-        (0 != memcmp(xor_mapped.host, self->public.config.external.host,
-                     OV_HOST_NAME_MAX))) {
+    if ((xor_mapped.port != self->local.port) ||
+        !is_local_candidate_address(self, xor_mapped.host)) {
 
         /* We received some peer reflexive response */
 
@@ -3694,6 +3712,77 @@ error:
 
 /*----------------------------------------------------------------------------*/
 
+static bool add_ipv4_host_candidate(ov_ice_proxy *self, const char *host) {
+
+    struct in_addr address = {0};
+    if (!self || !host || inet_pton(AF_INET, host, &address) != 1 ||
+        address.s_addr == htonl(INADDR_ANY))
+        return false;
+
+    if (self->candidate.string && !strcmp(self->candidate.addr, host))
+        return true;
+    for (size_t i = 0; i < self->additional_candidate_count; ++i)
+        if (!strcmp(self->additional_candidates[i].addr, host))
+            return true;
+
+    ov_ice_candidate next = self->candidate;
+    next.string = NULL;
+    snprintf(next.addr, sizeof(next.addr), "%s", host);
+    if (self->candidate.string) {
+        if (!ov_ice_string_fill_random((char *)next.foundation, 32))
+            return false;
+        next.priority -= 256 * (self->additional_candidate_count + 1);
+    }
+    next.string = ov_ice_candidate_to_string(&next);
+    if (!next.string)
+        return false;
+
+    if (!self->candidate.string) {
+        self->candidate = next;
+        return true;
+    }
+    ov_ice_candidate *items = realloc(self->additional_candidates,
+        (self->additional_candidate_count + 1) * sizeof(*items));
+    if (!items) {
+        ov_data_pointer_free(next.string);
+        return false;
+    }
+    self->additional_candidates = items;
+    items[self->additional_candidate_count++] = next;
+    return true;
+}
+
+static bool configure_host_candidates(ov_ice_proxy *self) {
+
+    if (!self)
+        return false;
+    if (strcmp(self->local.host, "0.0.0.0")) {
+        self->candidate.string = ov_ice_candidate_to_string(&self->candidate);
+        return self->candidate.string != NULL;
+    }
+
+    /* A wildcard is a bind address, never an address a browser can reach.
+     * Offer concrete, active IPv4 interfaces on the same multiplexed socket. */
+    struct ifaddrs *interfaces = NULL;
+    if (getifaddrs(&interfaces) != 0)
+        return false;
+    bool success = true;
+    for (struct ifaddrs *item = interfaces; item; item = item->ifa_next) {
+        if (!item->ifa_addr || item->ifa_addr->sa_family != AF_INET ||
+            !(item->ifa_flags & IFF_UP) || (item->ifa_flags & IFF_LOOPBACK))
+            continue;
+        char host[INET_ADDRSTRLEN] = {0};
+        struct sockaddr_in *address = (struct sockaddr_in *)item->ifa_addr;
+        if (!inet_ntop(AF_INET, &address->sin_addr, host, sizeof(host)) ||
+            !add_ipv4_host_candidate(self, host)) {
+            success = false;
+            break;
+        }
+    }
+    freeifaddrs(interfaces);
+    return success && self->candidate.string != NULL;
+}
+
 static ov_ice_proxy_generic *ov_ice_proxy_free(ov_ice_proxy_generic *in) {
 
     ov_ice_proxy *self = as_ice_proxy(in);
@@ -3706,6 +3795,9 @@ static ov_ice_proxy_generic *ov_ice_proxy_free(ov_ice_proxy_generic *in) {
     self->transactions = ov_dict_free(self->transactions);
 
     self->candidate.string = ov_data_pointer_free(self->candidate.string);
+    for (size_t i = 0; i < self->additional_candidate_count; ++i)
+        ov_data_pointer_free(self->additional_candidates[i].string);
+    self->additional_candidates = ov_data_pointer_free(self->additional_candidates);
 
     if (-1 != self->socket) {
 
@@ -3771,7 +3863,7 @@ ov_sdp_connection get_connection(ov_ice_proxy *self, ov_sdp_description *desc) {
 
     desc->media.port = self->local.port;
     c.nettype = "IN";
-    c.address = self->local.host;
+    c.address = self->candidate.addr;
 
     return c;
 
@@ -3879,6 +3971,11 @@ const char *ov_ice_proxy_create_session(ov_ice_proxy_generic *generic,
         if (!ov_sdp_attribute_add(&description->attributes, OV_KEY_CANDIDATE,
                                   self->candidate.string))
             goto error;
+
+        for (size_t i = 0; i < self->additional_candidate_count; ++i)
+            if (!ov_sdp_attribute_add(&description->attributes, OV_KEY_CANDIDATE,
+                                      self->additional_candidates[i].string))
+                goto error;
 
         if (self->nat_ip.string) {
 
@@ -4478,8 +4575,7 @@ ov_ice_proxy_multiplexing_create(ov_ice_proxy_generic_config config) {
     memcpy(self->candidate.addr, self->local.host, OV_HOST_NAME_MAX);
     self->candidate.port = self->local.port;
 
-    self->candidate.string = ov_ice_candidate_to_string(&self->candidate);
-    if (!self->candidate.string)
+    if (!configure_host_candidates(self))
         goto error;
 
     self->public.free = ov_ice_proxy_free;

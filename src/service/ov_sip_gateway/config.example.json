@@ -1,0 +1,57 @@
+{
+  "backend_host": "127.0.0.1",
+  "backend_port": 10001,
+  "sip_host": "10.80.128.252",
+  "sip_port": 5060,
+  "ptime_ms": 20,
+  "media_host": "127.0.0.1",
+  "media_source_host": "127.0.0.1",
+  "media_port": 51000,
+  "multicast_interface": "10.33.64.40",
+  "lines": [
+    {
+      "id": "incoming_auto",
+      "loop_id": "REPLACE_WITH_LOOP_UUID_1",
+      "name": "SIP IN AUTO",
+      "mode": "incoming_auto",
+      "enabled": false,
+      "extension": "801103",
+      "rtp_port": 8000,
+      "rtcp_mux": "no"
+    },
+    {
+      "id": "incoming_manual",
+      "loop_id": "REPLACE_WITH_LOOP_UUID_2",
+      "name": "SIP IN MANUAL",
+      "mode": "incoming_manual",
+      "enabled": false,
+      "extension": "801104",
+      "answer_timeout_seconds": 60,
+      "rtp_port": 8002,
+      "rtcp_mux": "no"
+    },
+    {
+      "id": "outgoing_auto",
+      "loop_id": "REPLACE_WITH_LOOP_UUID_3",
+      "name": "SIP OUT AUTO",
+      "mode": "outgoing_auto",
+      "enabled": false,
+      "target_uri": "sip:801101@10.80.128.82:5060",
+      "dial_timeout_seconds": 30,
+      "retry_delay_seconds": 5,
+      "rtp_port": 8004,
+      "rtcp_mux": "no"
+    },
+    {
+      "id": "outgoing_manual",
+      "loop_id": "REPLACE_WITH_LOOP_UUID_4",
+      "name": "SIP OUT MANUAL",
+      "mode": "outgoing_manual",
+      "enabled": false,
+      "target_uri": "sip:801101@10.80.128.82:5060",
+      "dial_timeout_seconds": 30,
+      "rtp_port": 8006,
+      "rtcp_mux": "no"
+    }
+  ]
+}

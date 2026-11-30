@@ -2188,7 +2188,8 @@ static void client_hangup(void *userdata, const char *name,
         goto error;
     }
 
-    if (ov_mc_backend_sip_terminate_call(vocs->sip, call_id)) {
+    if (ov_mc_backend_sip_call_in_loop(vocs->sip, call_id, loop) &&
+        ov_mc_backend_sip_terminate_call(vocs->sip, call_id)) {
 
         send_success_response(vocs, input, socket, NULL);
 
@@ -2206,6 +2207,41 @@ error:
 }
 
 /*----------------------------------------------------------------------------*/
+
+static void client_sip_action(void *userdata, const char *name,
+        int socket, const ov_json_value *input) {
+    UNUSED(name);
+    ov_vocs *vocs = ov_vocs_cast(userdata);
+    ov_json_value *data = NULL;
+    if (!vocs || !input || socket < 0) goto done;
+    data = ov_socket_storage_get(vocs->connections, socket);
+    const char *user = ov_json_string_get(ov_json_get(data, "/" OV_KEY_USER));
+    const char *role = ov_json_string_get(ov_json_get(data, "/" OV_KEY_ROLE));
+    const char *loop = ov_json_string_get(ov_json_get(input, "/parameter/loop"));
+    const char *call = ov_json_string_get(ov_json_get(input, "/parameter/call"));
+    const char *action = ov_json_string_get(ov_json_get(input, "/parameter/action"));
+    const char *uuid = ov_event_api_get_uuid(input);
+    if (!loop || !call || !action || !uuid ||
+        (0 != ov_string_compare(action, "answer") && 0 != ov_string_compare(action, "reject") &&
+         0 != ov_string_compare(action, "hangup") && 0 != ov_string_compare(action, "cancel"))) {
+        send_error_response(vocs, input, socket, OV_ERROR_CODE_PARAMETER_ERROR, OV_ERROR_DESC_PARAMETER_ERROR);
+        goto done;
+    }
+    if (!user || !role || !ov_vocs_db_sip_allow_callend(vocs->config.db, loop, role)) {
+        send_error_response(vocs, input, socket, OV_ERROR_CODE_AUTH, OV_ERROR_DESC_AUTH);
+        goto done;
+    }
+    if (!ov_mc_backend_sip_control_call(vocs->sip, uuid, loop, call, action)) {
+        send_error_response(vocs, input, socket, OV_ERROR_CODE_PROCESSING_ERROR, "Call not found in this loop");
+        goto done;
+    }
+    if (!set_async(vocs, uuid, socket, input)) {
+        send_error_response(vocs, input, socket, OV_ERROR_CODE_PROCESSING_ERROR, OV_ERROR_DESC_PROCESSING_ERROR);
+        goto done;
+    }
+done:
+    return;
+}
 
 static void client_permit_call(void *userdata, const char *name,
         int socket, const ov_json_value *input) {
@@ -2891,6 +2927,9 @@ static bool enable_api_client(ov_vocs *vocs){
         OV_KEY_REGISTER,
         vocs,
         client_event_register)) goto error;
+
+    if (!ov_event_broker_register(vocs->broker, "sip_action", vocs,
+                                  client_sip_action)) goto error;
 
     return true;
 error:

@@ -32,6 +32,7 @@
 #include <ov_base/ov_config_log.h>
 #include <ov_base/ov_event_loop.h>
 #include <ov_base/ov_json.h>
+#include <ov_base/ov_json_array.h>
 #include <ov_os/ov_os_event_loop.h>
 
 #include <ov_core/ov_event_trigger.h>
@@ -172,6 +173,20 @@ int main(int argc, char **argv) {
         vocs, 
         domain,
         "/api")) goto error;
+
+    ov_json_value *aliases = ov_json_object_get(
+        ov_json_object_get(json_config, "vocs"), "websocket_domains");
+    if (aliases && !ov_json_is_array(aliases)) {
+        ov_log_error("vocs.websocket_domains must be an array of TLS domain names");
+        goto error;
+    }
+    for (size_t i = 1; i <= ov_json_array_count(aliases); ++i) {
+        const char *alias = ov_json_string_get(ov_json_array_get(aliases, i));
+        if (!alias || !ov_vocs_enable_websocket_events(vocs, alias, "/api")) {
+            ov_log_error("Failed to enable /api for configured WebSocket domain");
+            goto error;
+        }
+    }
 
     /*  Run event loop */
     loop->run(loop, OV_RUN_MAX);

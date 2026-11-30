@@ -1,0 +1,42 @@
+{
+  "_comment": "Supported multi-line configuration example. Copy lines into sip.json and explicitly enable the desired lines.",
+  "schema_version": 2,
+  "lines": [
+    {
+      "id": "incoming_auto",
+      "loop_id": "f40639dc-2b46-4d69-8f88-93d85feed005",
+      "name": "SIP IN AUTO",
+      "mode": "incoming_auto",
+      "enabled": false,
+      "extension": "801103"
+    },
+    {
+      "id": "incoming_manual",
+      "loop_id": "18c7c020-25b3-4b38-98d7-cc20a93a1264",
+      "name": "SIP IN MANUAL",
+      "mode": "incoming_manual",
+      "enabled": false,
+      "extension": "801104",
+      "answer_timeout_seconds": 60
+    },
+    {
+      "id": "outgoing_auto",
+      "loop_id": "71f2252b-1dfb-43cc-a6d8-9c1b6d15b2d2",
+      "name": "SIP OUT AUTO",
+      "mode": "outgoing_auto",
+      "enabled": false,
+      "target_uri": "sip:801101@10.80.128.82:5060",
+      "dial_timeout_seconds": 30,
+      "retry_delay_seconds": 5
+    },
+    {
+      "id": "outgoing_manual",
+      "loop_id": "4c37ffa9-871d-46f9-9a5b-32f10536caea",
+      "name": "SIP OUT MANUAL",
+      "mode": "outgoing_manual",
+      "enabled": false,
+      "target_uri": "sip:801101@10.80.128.82:5060",
+      "dial_timeout_seconds": 30
+    }
+  ]
+}

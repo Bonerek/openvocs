@@ -1,0 +1,15 @@
+[Unit]
+Description=OPENVOCS SIP gateway %i
+After=network.target openvocs-main.service
+
+[Service]
+User=openvocs
+WorkingDirectory=/home/openvocs/openvocs
+Environment=LD_LIBRARY_PATH=/home/openvocs/openvocs/build/lib:/home/openvocs/.local/lib64
+ExecStart=/home/openvocs/openvocs/build/bin/ov_sip_gateway -c /home/openvocs/runtime/gateways/%i/sip.json
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

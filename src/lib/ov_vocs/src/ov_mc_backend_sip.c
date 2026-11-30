@@ -1173,6 +1173,11 @@ static void cb_event_hangup_response(ov_mc_backend_sip *self, int socket,
     if (!self || !input || socket < 0)
         goto error;
 
+    uint64_t error_code = 0;
+    const char *error_desc = NULL;
+    ov_event_api_get_error_parameter(input, &error_code, &error_desc);
+    if (error_code) goto error;
+
     ov_json_value *req = ov_event_api_get_request(input);
     ov_json_value *par = ov_event_api_get_parameter(req);
     const char *call_id = ov_json_string_get(ov_json_get(par, "/" OV_KEY_CALL));
@@ -1402,6 +1407,10 @@ static bool register_app_callbacks(ov_mc_backend_sip *self) {
 
     if (!ov_event_app_register(self->app, OV_KEY_LIST_PERMISSIONS, self,
                                cb_event_list_permissions))
+        goto error;
+
+    if (!ov_event_app_register(self->app, "control_call", self,
+                               cb_event_get_status))
         goto error;
 
     if (!ov_event_app_register(self->app, OV_KEY_GET_STATUS, self,
@@ -1642,6 +1651,38 @@ char *ov_mc_backend_sip_create_call(ov_mc_backend_sip *self, const char *loop,
 error:
     out = ov_json_value_free(out);
     return NULL;
+}
+
+/*----------------------------------------------------------------------------*/
+
+bool ov_mc_backend_sip_call_in_loop(ov_mc_backend_sip *self,
+                                    const char *call_id, const char *loop) {
+    if (!self || !call_id || !loop) return false;
+    if (!ov_thread_lock_try_lock(&self->call.lock)) return false;
+    Call *call = ov_dict_get(self->call.data, call_id);
+    bool matches = call && 0 == ov_string_compare(call->loop_id, loop);
+    ov_thread_lock_unlock(&self->call.lock);
+    return matches;
+}
+
+bool ov_mc_backend_sip_control_call(ov_mc_backend_sip *self, const char *uuid,
+                                     const char *loop, const char *call_id,
+                                     const char *action) {
+    if (!self || !uuid || !loop || !call_id || !action) return false;
+    if (!ov_thread_lock_try_lock(&self->call.lock)) return false;
+    Call *call = ov_dict_get(self->call.data, call_id);
+    int socket = call && 0 == ov_string_compare(call->loop_id, loop) ? call->socket : -1;
+    ov_thread_lock_unlock(&self->call.lock);
+    if (socket < 0) return false;
+    ov_json_value *out = ov_event_api_message_create("control_call", uuid, 0);
+    ov_json_value *par = ov_event_api_set_parameter(out);
+    bool ok = par &&
+        ov_json_object_set(par, OV_KEY_LOOP, ov_json_string(loop)) &&
+        ov_json_object_set(par, OV_KEY_CALL, ov_json_string(call_id)) &&
+        ov_json_object_set(par, "action", ov_json_string(action)) &&
+        ov_event_app_send(self->app, socket, out);
+    ov_json_value_free(out);
+    return ok;
 }
 
 /*----------------------------------------------------------------------------*/
