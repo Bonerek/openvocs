@@ -72,7 +72,7 @@ export { talk, sync_loops } from "./loop_view.js";
 
 export async function draw_loops() {
     await Loop_View.draw();
-    PTT_Bar.setup_pages();
+    await PTT_Bar.setup_pages();
 }
 
 export function indicate_loading(value, message) {

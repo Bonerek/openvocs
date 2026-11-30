@@ -127,6 +127,8 @@ export default class ov_Loop_Pages extends HTMLElement {
             this.layout = undefined;//current_layout = undefined;
             this.#loop_elements.replaceChildren();
 
+            if (SIP === true && Object.values(this.#loops).some(loop => loop.sip))
+                await customElements.whenDefined("ov-sip-loop");
             this.#pages = Loop_List.parse(this.#loops);
 
             if (!this.pages)

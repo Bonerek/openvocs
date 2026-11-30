@@ -130,7 +130,8 @@ export default class Loop_List {
 				json[id].layout_position = [{}];
 			for (let pos of json[id].layout_position) {
 				if (pos) {
-					let loop = document.createElement(Loop_List.#Loop_Element);
+					let loop = document.createElement(
+						SIP === true && json[id].sip ? (json[id].sip.mode ? "ov-sip-line-loop" : "ov-sip-loop") : "ov-loop");
 					loop.parse(id, json[id], pos);
 					let page = parseInt(pos.page) - 1;
 					if (page || page === 0) {
@@ -146,7 +147,8 @@ export default class Loop_List {
 	}
 
 	static create_loop(id, data, pos) {
-		let loop = document.createElement(Loop_List.#Loop_Element);
+		let loop = document.createElement(
+			SIP === true && data.sip ? (data.sip.mode ? "ov-sip-line-loop" : "ov-sip-loop") : "ov-loop");
 		loop.parse(id, data, pos);
 		return loop;
 	}

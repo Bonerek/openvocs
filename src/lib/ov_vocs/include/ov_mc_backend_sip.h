@@ -136,6 +136,13 @@ char *ov_mc_backend_sip_create_call(ov_mc_backend_sip *self, const char *loop,
 bool ov_mc_backend_sip_terminate_call(ov_mc_backend_sip *self,
                                       const char *call_id);
 
+bool ov_mc_backend_sip_call_in_loop(ov_mc_backend_sip *self,
+                                    const char *call_id, const char *loop);
+bool ov_mc_backend_sip_control_call(ov_mc_backend_sip *self, const char *uuid,
+                                     const char *loop, const char *call_id,
+                                     const char *action);
+
+
 /*----------------------------------------------------------------------------*/
 
 bool ov_mc_backend_sip_create_permission(ov_mc_backend_sip *self,

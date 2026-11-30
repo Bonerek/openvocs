@@ -27,6 +27,7 @@
 
     ---------------------------------------------------------------------------
 */
+import "./line_loop.js";
 import * as CSS from "/css/css.js";
 import ov_Loop from "/components/loops/loop/loop.js";
 import * as ov_Websockets from "/lib/ov_websocket_list.js";
@@ -82,8 +83,10 @@ export default class ov_SIP_Loop extends ov_Loop {
                 }
         } else {
             this.setAttribute("sip_status", "waiting");
-            if ((this.state === ov_Loop.STATE.MONITOR || this.state === ov_Loop.STATE.TALK) && this.sip_permission !== undefined)
+            if ((this.state === ov_Loop.STATE.MONITOR || this.state === ov_Loop.STATE.TALK) && this.sip_permission !== undefined) {
                 this.shadowRoot.querySelector("#loop_sip").disabled = false;
+                this.shadowRoot.querySelector("#loop_volume_input_container").style.display = "";
+            }
         }
     }
 

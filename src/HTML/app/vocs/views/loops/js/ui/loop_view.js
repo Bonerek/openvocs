@@ -82,8 +82,12 @@ export async function draw() {
     let loops_data = await ov_DB.collect_loops(ov_Websockets.current_lead_websocket);
 
     let settings = await ov_DB.collect_keyset_layout(ov_Websockets.user().project, ov_Websockets.current_lead_websocket);
+    const MissionProfiles = await import('/extensions/mission_profiles.js');
+    const profile = await MissionProfiles.configure(loops_data, settings, () => talk(false));
+    loops_data = profile.data;
+    settings = profile.settings;
 
-    DOM.loops.draw(loops_data, settings, ov_Websockets.current_lead_websocket.server_name);
+    await DOM.loops.draw(loops_data, settings, ov_Websockets.current_lead_websocket.server_name);
 
     pages = DOM.loops.pages;
 
@@ -100,6 +104,7 @@ export async function draw() {
         let response = await ov_Vocs.switch_loop_volume(loop.loop_id, parseInt(volume));
         if (response) {
             loop.volume = response.volume;
+            (await import('/extensions/mission_profiles.js')).rememberLoop(loop);
         }
         DOM.loading_screen.hide();
     });
@@ -111,7 +116,7 @@ export async function draw() {
     }
     await Promise.allSettled(promises);
 
-    if (pages[0].sip) {
+    if (pages[0]?.sip) {
         if (await ov_DB.check_sip(ov_Websockets.current_lead_websocket)) {
             let calls = await ov_SIP.sip_list_calls(ov_Websockets.current_lead_websocket);
             for (let call of Object.keys(calls)) {
@@ -213,7 +218,7 @@ function handle_vad_in_loop(event) {
 
 function show_loop_activity(loop_id, state) {
     if (pages) {
-        // we only need a visual update 
+        // we only need a visual update
         for (let page of pages) {
             let loop = page.find(loop_id);
             if (loop) {
@@ -254,6 +259,9 @@ export async function update_loop_state(loop, new_state, websocket) {
     let response = await ov_Vocs.switch_loop_state(loop.loop_id, loop.state, new_state, mute, websocket);
     if (response.response) {
         loop.state = response.response.state;
+        const MissionProfiles = await import('/extensions/mission_profiles.js');
+        await MissionProfiles.syncVolume(loop);
+        MissionProfiles.rememberLoop(loop);
 
         if (loop.state === ov_Loop.STATE.TALK) {
             if (!MULTI_TALK && current_talk_loop && current_talk_loop.loop_id !== loop.loop_id)
@@ -310,9 +318,13 @@ export async function show_page(new_page) {
     if (new_page === undefined) {
         loop_settings = await ov_DB.collect_user_settings();
         new_page = loop_settings && loop_settings.roles && loop_settings.roles[role] ? loop_settings.roles[role].page : 0;
+        const MissionProfiles = await import('/extensions/mission_profiles.js');
+        new_page = MissionProfiles.page(new_page);
+        if (!pages[parseInt(new_page)]) new_page = 0;
     }
 
     let role_settings = loop_settings && loop_settings.roles && loop_settings.roles[role] ? loop_settings.roles[role] : {};
+    (await import('/extensions/mission_profiles.js')).rememberPage(new_page);
     role_settings.page = new_page;
     if (!role_settings.loops)
         role_settings.loops = {};

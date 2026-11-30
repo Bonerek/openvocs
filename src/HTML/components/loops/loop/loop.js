@@ -28,6 +28,7 @@
     ---------------------------------------------------------------------------
 */
 import * as CSS from "/css/css.js";
+import { setupVolumeControl, syncVolumeControl } from "./volume_control.js";
 
 import ov_User from "/lib/ov_object_model/ov_user_model.js";
 
@@ -170,6 +171,7 @@ export default class ov_Loop extends HTMLElement {
         let vol_slider = this.shadowRoot.querySelector("#loop_volume_input");
         if (vol_slider) 
             vol_slider.value = this.#volume;
+        syncVolumeControl(this);
     }
 
     get volume() {
@@ -319,6 +321,7 @@ export default class ov_Loop extends HTMLElement {
             // only update view
             this.volume = event.target.value;
         };
+        setupVolumeControl(this);
     }
 
     update_name() {
@@ -348,6 +351,7 @@ export default class ov_Loop extends HTMLElement {
                 volume_button.classList.add("disabled");
             }
         }
+        syncVolumeControl(this);
     }
 
     /* if loop not joined, press loop to

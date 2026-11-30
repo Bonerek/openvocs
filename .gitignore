@@ -56,3 +56,14 @@ build
 
 .cache
 compile_commands.json
+.admin-venv/
+admin-console/.local.json
+admin-console/.sip-import.json
+admin-console/.baseline.zip
+admin-console/.agent-config.json
+admin-console/*.log
+admin-console/__pycache__/
+admin-console/.pytest_cache/
+admin-console/.backups/
+
+**/__pycache__/
