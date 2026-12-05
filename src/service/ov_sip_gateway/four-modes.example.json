@@ -8,6 +8,7 @@
       "name": "SIP IN AUTO",
       "mode": "incoming_auto",
       "enabled": false,
+      "rtp_port": 8000,
       "extension": "801103"
     },
     {
@@ -16,6 +17,7 @@
       "name": "SIP IN MANUAL",
       "mode": "incoming_manual",
       "enabled": false,
+      "rtp_port": 8002,
       "extension": "801104",
       "answer_timeout_seconds": 60
     },
@@ -25,6 +27,7 @@
       "name": "SIP OUT AUTO",
       "mode": "outgoing_auto",
       "enabled": false,
+      "rtp_port": 8004,
       "target_uri": "sip:801101@10.80.128.82:5060",
       "dial_timeout_seconds": 30,
       "retry_delay_seconds": 5
@@ -35,6 +38,7 @@
       "name": "SIP OUT MANUAL",
       "mode": "outgoing_manual",
       "enabled": false,
+      "rtp_port": 8006,
       "target_uri": "sip:801101@10.80.128.82:5060",
       "dial_timeout_seconds": 30
     }
